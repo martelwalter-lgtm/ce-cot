@@ -125,12 +125,8 @@ export function calcularOffGrid(catalogService, state) {
   const params = catalogService.getParametros() || {};
   const reglas = params.reglas_ingenieria || {};
 
-  const consumos =
-    Array.isArray(state.consumos) && state.consumos.length > 0
-      ? state.consumos
-      : Array.isArray(params.consumos_base)
-        ? params.consumos_base
-        : [];
+  const consumosManuales =
+    Array.isArray(state.consumos) && state.consumos.length > 0 ? state.consumos : [];
 
   const simultaneidad = Number(state.factor_simultaneidad) || 0.8;
   const diasAutonomia = Math.max(1, Number(state.dias_autonomia) || 1);
@@ -142,11 +138,11 @@ export function calcularOffGrid(catalogService, state) {
   const rendimiento = Number(reglas.rendimiento_trabajo_offgrid) || 0.8;
   const tensionSistemaV = Number(state.tension_sistema_v) || 48;
 
-  const energiaBrutaWh = consumos.reduce((acc, c) => {
+  const energiaBrutaWh = consumosManuales.reduce((acc, c) => {
     return acc + (Number(c.cantidad) || 0) * (Number(c.potencia_w) || 0) * (Number(c.horas_dia) || 0);
   }, 0);
 
-  const potenciaTotalW = consumos.reduce((acc, c) => {
+  const potenciaTotalW = consumosManuales.reduce((acc, c) => {
     return acc + (Number(c.cantidad) || 0) * (Number(c.potencia_w) || 0);
   }, 0);
 
@@ -199,7 +195,7 @@ export function calcularOffGrid(catalogService, state) {
   const potInversorKw =
     elegidoObj?.kw || Math.max(potRequeridaKw, Math.ceil(potenciaSimultaneaKw));
 
-  // 2. Selección de batería usando directamente item.tec.tipo e item.tec.sist_tension
+  // 2. Selección de batería usando item.tec.tipo y VdcBAT
   const tipoBateria = normText(state.tipo_bateria || "LITIO");
   const dodDefault =
     reglas.dod_por_bateria?.[tipoBateria] !== undefined
@@ -214,7 +210,7 @@ export function calcularOffGrid(catalogService, state) {
     (energiaDiariaKwh * diasAutonomia) / (dod * rendimiento);
 
   const minAhPorInversor =
-    tipoBateria === "LITIO" ? 0 : Math.round(((potInversorKw * 1000) / tensionSistemaV) * 1.5);
+    tipoBateria === "LITIO" ? 0 : Math.round(((potInversorKw * 1000) / tensionSistemaV) * 1.0);
 
   const bateriasCandidatas = catalogService
     .getAllItems()
