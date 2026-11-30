@@ -562,23 +562,3 @@ export class CatalogService {
     this._rebuildIndex();
   }
 }
-```[cite: 10]
-
-### Cómo verificar el cambio
-
-<Steps>
-  <Step title="Guardá js/catalog-service.js y recargá con Ctrl + F5">
-    Reemplazá el archivo completo en `js/catalog-service.js` y refrescá el navegador sin caché.
-    *Verification:* No aparecen errores de importación ni de inicialización en la pestaña **Console** (`F12`).
-  </Step>
-  <Step title="Comprobá en la consola que item.tec.tipo e item.tec.sist_tension existan en una batería">
-    En la consola del navegador (`F12` -> `Console`), ejecutá `catalog.getAllItems().find(i => i.categoria.toUpperCase() === "BATERIAS")?.tec` (o inspeccioná el ítem de batería del catálogo).
-    *Verification:* El objeto `tec` muestra `tipo` (`"LITIO"`, `"GEL"` o `"AGM"`) y `sist_tension` (`12`, `24` o `48`) con los valores cargados desde el CSV.
-  </Step>
-</Steps>
-
-<ElicitationsGroup message="¿Qué querés revisar ahora?">
-  <Elicitation label="Probar cálculo Off-Grid e Híbrido" query="Ya cargué el catalog-service.js actualizado. Revisemos cómo calcula baterías en Off-Grid e Híbrido."/>
-  <Elicitation label="Revisar ongrid.js también" query="Revisemos js/engines/ongrid.js para verificar que muestre los paneles activos y totales correctamente."/>
-  <Elicitation label="Inspeccionar una fila de batería" query="Me da un valor distinto en sist_tension o tipo para una batería de la planilla."/>
-</ElicitationsGroup>
