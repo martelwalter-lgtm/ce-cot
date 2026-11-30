@@ -73,9 +73,11 @@ function normText(val) {
 }
 
 function getBateriaTension(item) {
-  const raw = String(item?.tec?.sist_tension ?? item?.tec?.vdcbatt ?? item?.tec?.vdcbat ?? "").replace(/[^\d]/g, "");
+  const raw = String(
+    item?.tec?.vdcbatt ?? item?.tec?.VdcBAT ?? item?.tec?.vdcbat ?? ""
+  ).replace(/[^\d]/g, "");
   const v = Number(raw);
-  return [12, 24, 48].includes(v) ? v : 48;
+  return [12, 24, 48].includes(v) ? v : 0;
 }
 
 function getBateriaAh(item) {
