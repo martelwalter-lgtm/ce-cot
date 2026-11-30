@@ -64,39 +64,27 @@ function summarizeItems(items, dolarArs = 1625) {
   };
 }
 
-function normCategoria(cat) {
-  return String(cat || "")
+function normText(val) {
+  return String(val || "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .trim()
     .toUpperCase();
 }
 
-function matchTipoBateria(item, tipoBateria) {
-  const texto =
-    `${item?.modelo || ""} ${item?.descripcion || ""} ${item?.tec?.tipo || ""} ${item?.tec?.subcategoria || ""}`.toUpperCase();
-  if (tipoBateria === "LITIO") {
-    return texto.includes("LITIO") || texto.includes("LIFEPO4");
-  }
-  if (tipoBateria === "GEL") {
-    return texto.includes("GEL");
-  }
-  if (tipoBateria === "AGM") {
-    return texto.includes("AGM");
-  }
-  return true;
+function getBateriaTension(item) {
+  const raw = String(item?.tec?.sist_tension ?? "").replace(/[^\d]/g, "");
+  const v = Number(raw);
+  return [12, 24, 48].includes(v) ? v : 0;
 }
 
-function getBateriaVoltaje(item) {
+function getBateriaAh(item) {
   const tec = item?.tec || {};
-  const directo = Number(tec.vdcbatt || tec.vdcbat || tec.sist_tension || 0);
-  if ([12, 24, 48].includes(directo)) return directo;
+  const directo = Number(tec.bat_ah || tec.batah || tec.ah || 0);
+  if (directo > 0) return directo;
 
-  const texto = `${item?.modelo || ""} ${item?.descripcion || ""}`.toUpperCase();
-  if (/\b48\s*V\b|-48\b/.test(texto)) return 48;
-  if (/\b24\s*V\b|-24\b/.test(texto)) return 24;
-  if (/\b12\s*V\b|-12\b/.test(texto)) return 12;
-  return 12;
+  const matchAh = String(item?.descripcion || item?.modelo || "").match(/(\d{2,3})\s*Ah?\b/i);
+  return matchAh ? Number(matchAh[1]) : 0;
 }
 
 function getPanelWp(item) {
@@ -104,40 +92,30 @@ function getPanelWp(item) {
   const directo = Number(tec.wp || tec.WP || tec.potencia_w || 0);
   if (directo > 0) return directo;
 
-  const texto = `${item?.modelo || ""} ${item?.descripcion || ""}`;
-  const matchW = texto.match(/(\d{3})\s*W(?:p)?\b/i);
-  if (matchW) {
-    const w = Number(matchW[1]);
-    if (w >= 100 && w <= 800) return w;
-  }
-  return 0;
+  const matchW = String(item?.modelo || item?.descripcion || "").match(/(\d{3})\s*W(?:p)?\b/i);
+  return matchW ? Number(matchW[1]) : 580;
 }
 
 function getInversorKw(item) {
   const tec = item?.tec || {};
-  const directo = Number(
-    tec.kw || tec.potenciakw || tec.potencia_kw || tec.kvapico || 0
-  );
+  const directo = Number(tec.kw || tec.potencia_kw || tec.kvapico || 0);
   if (directo > 0) return directo;
 
-  const texto = `${item?.modelo || ""} ${item?.descripcion || ""}`;
-  const matchKw = texto.match(/(\d+(?:[.,]\d+)?)\s*k?w\b/i);
-  if (matchKw) {
-    const val = Number(matchKw[1].replace(",", "."));
-    if (val > 0) return val >= 100 ? val / 1000 : val;
-  }
-  return 0;
+  const matchKw = String(item?.modelo || item?.descripcion || "").match(/(\d+(?:[.,]\d+)?)\s*k?w\b/i);
+  if (!matchKw) return 0;
+  const val = Number(matchKw[1].replace(",", "."));
+  return val >= 100 ? val / 1000 : val;
 }
 
 function getInversorVdc(item) {
-  const tec = item?.tec || {};
-  const directo = Number(tec.vdcbatt || tec.vdcbat || tec.sist_tension || 0);
-  if ([12, 24, 48].includes(directo)) return directo;
+  const raw = String(item?.tec?.vdcbatt || item?.tec?.vdcbat || item?.tec?.sist_tension || "").replace(/[^\d]/g, "");
+  const v = Number(raw);
+  if ([12, 24, 48].includes(v)) return v;
 
-  const texto = `${item?.modelo || ""} ${item?.descripcion || ""}`.toUpperCase();
-  if (/\b48\s*V\b|VDC\s*48/.test(texto)) return 48;
-  if (/\b24\s*V\b|VDC\s*24/.test(texto)) return 24;
-  if (/\b12\s*V\b|VDC\s*12/.test(texto)) return 12;
+  const texto = normText(`${item?.modelo || ""} ${item?.descripcion || ""}`);
+  if (/\b48\s*V\b/.test(texto)) return 48;
+  if (/\b24\s*V\b/.test(texto)) return 24;
+  if (/\b12\s*V\b/.test(texto)) return 12;
   return null;
 }
 
@@ -163,22 +141,15 @@ export function calcularOffGrid(catalogService, state) {
   const tensionSistemaV = Number(state.tension_sistema_v) || 48;
 
   const energiaBrutaWh = consumos.reduce((acc, c) => {
-    const cant = Number(c.cantidad) || 0;
-    const pot = Number(c.potencia_w) || 0;
-    const hs = Number(c.horas_dia) || 0;
-    return acc + cant * pot * hs;
+    return acc + (Number(c.cantidad) || 0) * (Number(c.potencia_w) || 0) * (Number(c.horas_dia) || 0);
   }, 0);
 
   const potenciaTotalW = consumos.reduce((acc, c) => {
-    const cant = Number(c.cantidad) || 0;
-    const pot = Number(c.potencia_w) || 0;
-    return acc + cant * pot;
+    return acc + (Number(c.cantidad) || 0) * (Number(c.potencia_w) || 0);
   }, 0);
 
   const consumoMensualInputKwh = Number(state.consumo_mensual_kwh) || 0;
-  const energiaPorConsumosKwh = Number(
-    ((energiaBrutaWh * simultaneidad) / 1000).toFixed(2)
-  );
+  const energiaPorConsumosKwh = Number(((energiaBrutaWh * simultaneidad) / 1000).toFixed(2));
   const energiaDiariaKwh =
     energiaPorConsumosKwh > 0
       ? energiaPorConsumosKwh
@@ -189,102 +160,7 @@ export function calcularOffGrid(catalogService, state) {
       ? Number(((potenciaTotalW * simultaneidad) / 1000).toFixed(2))
       : Number(Math.max(1, energiaDiariaKwh / 4).toFixed(2));
 
-  // 1. Selección de batería estrictamente en categoría BATERIAS + topología Serie/Paralelo
-  const tipoBateria = String(state.tipo_bateria || "LITIO").toUpperCase();
-  const dodDefault =
-    reglas.dod_por_bateria?.[tipoBateria] !== undefined
-      ? Math.round(Number(reglas.dod_por_bateria[tipoBateria]) * 100)
-      : tipoBateria === "LITIO"
-        ? 80
-        : 50;
-  const dodPct = Number(state.dod_pct) > 0 ? Number(state.dod_pct) : dodDefault;
-  const dod = Math.min(0.95, Math.max(0.15, dodPct / 100));
-
-  const energiaBancoRequeridaKwh =
-    (energiaDiariaKwh * diasAutonomia) / (dod * rendimiento);
-
-  const bateriasCandidatas = catalogService
-    .getAllItems()
-    .filter(
-      (it) =>
-        normCategoria(it.categoria) === "BATERIAS" &&
-        it.activo !== false &&
-        (Number(it.precio_venta_usd) || 0) > 0 &&
-        matchTipoBateria(it, tipoBateria)
-    )
-    .map((it) => {
-      const vBat = getBateriaVoltaje(it);
-      const compatible = tensionSistemaV % vBat === 0;
-      const enSerie = compatible
-        ? Math.max(1, Math.round(tensionSistemaV / vBat))
-        : 1;
-      const ah = Number(it.tec?.batah || it.tec?.bat_ah || 0);
-      const kwhUnit =
-        Number(it.tec?.kwh || it.tec?.energiakwh) ||
-        (ah > 0 ? (vBat * ah) / 1000 : (vBat * 100) / 1000);
-      const minUnidades = Math.max(
-        1,
-        Math.ceil(energiaBancoRequeridaKwh / Math.max(0.5, kwhUnit))
-      );
-      const paralelos = Math.max(1, Math.ceil(minUnidades / enSerie));
-      const totalUnidades = enSerie * paralelos;
-      const capacidadTotal = Number((totalUnidades * kwhUnit).toFixed(2));
-      const costoTotal = totalUnidades * (Number(it.precio_venta_usd) || 0);
-
-      return {
-        item: it,
-        compatible,
-        vBat,
-        enSerie,
-        paralelos,
-        totalUnidades,
-        kwhUnit,
-        capacidadTotal,
-        costoTotal
-      };
-    })
-    .filter((c) => c.compatible)
-    .sort((a, b) => {
-      if (a.paralelos !== b.paralelos) return a.paralelos - b.paralelos;
-      return a.costoTotal - b.costoTotal;
-    });
-
-  const mejorBanco = bateriasCandidatas[0] || null;
-  const bateriaSeleccionada = mejorBanco?.item || null;
-  const unidadesEnSerie = mejorBanco?.enSerie || 1;
-  const ramasParalelo = mejorBanco?.paralelos || 1;
-  const cantBaterias = mejorBanco?.totalUnidades || 1;
-  const kwhPorBateria = mejorBanco?.kwhUnit || 1.2;
-  const capacidadBancoKwh = mejorBanco?.capacidadTotal || 1.2;
-  const topologiaBanco = `${unidadesEnSerie}S${ramasParalelo}P (${tensionSistemaV}V)`;
-
-  // 2. Dimensionamiento solar desde paneles activos del catálogo
-  const panelesActivos =
-    typeof catalogService.getPanelesActivos === "function"
-      ? catalogService.getPanelesActivos()
-      : [];
-
-  const panelesCatalogo = (
-    panelesActivos.length > 0 ? panelesActivos : catalogService.getAllItems()
-  )
-    .filter((it) => {
-      const cat = normCategoria(it.categoria);
-      return (
-        cat.includes("PANEL") &&
-        it.activo !== false &&
-        (Number(it.precio_venta_usd) || 0) > 0
-      );
-    })
-    .sort((a, b) => (getPanelWp(b) || 580) - (getPanelWp(a) || 580));
-
-  const panelSeleccionado = panelesCatalogo[0] || null;
-  const wpPanel = getPanelWp(panelSeleccionado) || 580;
-  const kwpRequerido =
-    energiaDiariaKwh / (rendimiento * perdidasFactor) / hsp;
-  const cantPaneles = Math.max(1, Math.ceil((kwpRequerido * 1000) / wpPanel));
-  const potenciaPicoKw = Number(((cantPaneles * wpPanel) / 1000).toFixed(2));
-
-  // 3. Selección de inversor Off-Grid compatible con tensionSistemaV
+  // 1. Selección de inversor Off-Grid compatible con tensionSistemaV
   const factorPico = Number(reglas.factor_inversor_critico) || 1.25;
   const potRequeridaKw = Math.max(
     potenciaSimultaneaKw * factorPico,
@@ -294,18 +170,15 @@ export function calcularOffGrid(catalogService, state) {
   const inversoresActivos = catalogService
     .getAllItems()
     .filter((it) => {
-      if (it.activo === false || (Number(it.precio_venta_usd) || 0) <= 0) {
-        return false;
-      }
-      const cat = normCategoria(it.categoria);
-      const desc = `${it.modelo || ""} ${it.descripcion || ""}`.toUpperCase();
+      if (it.activo === false || (Number(it.precio_venta_usd) || 0) <= 0) return false;
+      const cat = normText(it.categoria);
+      const tipo = normText(it.tec?.tipo);
+      const desc = normText(`${it.modelo || ""} ${it.descripcion || ""}`);
       const esInversor =
         cat.includes("EQUIPO") ||
         cat.includes("INVERSOR") ||
         desc.includes("INVERSOR") ||
-        desc.includes("OFFGRID") ||
-        desc.includes("OFF-GRID") ||
-        desc.includes("AXPERT");
+        tipo === "OFFGRID";
       if (!esInversor) return false;
 
       const vdc = getInversorVdc(it);
@@ -324,20 +197,112 @@ export function calcularOffGrid(catalogService, state) {
   const potInversorKw =
     elegidoObj?.kw || Math.max(potRequeridaKw, Math.ceil(potenciaSimultaneaKw));
 
+  // 2. Selección de batería usando directamente item.tec.tipo e item.tec.sist_tension
+  const tipoBateria = normText(state.tipo_bateria || "LITIO");
+  const dodDefault =
+    reglas.dod_por_bateria?.[tipoBateria] !== undefined
+      ? Math.round(Number(reglas.dod_por_bateria[tipoBateria]) * 100)
+      : tipoBateria === "LITIO"
+        ? 80
+        : 50;
+  const dodPct = Number(state.dod_pct) > 0 ? Number(state.dod_pct) : dodDefault;
+  const dod = Math.min(0.95, Math.max(0.15, dodPct / 100));
+
+  const energiaBancoRequeridaKwh =
+    (energiaDiariaKwh * diasAutonomia) / (dod * rendimiento);
+
+  const minAhPorInversor =
+    tipoBateria === "LITIO" ? 0 : Math.round(((potInversorKw * 1000) / tensionSistemaV) * 1.5);
+
+  const bateriasCandidatas = catalogService
+    .getAllItems()
+    .filter((it) => {
+      if (it.activo === false || (Number(it.precio_venta_usd) || 0) <= 0) return false;
+      if (normText(it.categoria) !== "BATERIAS") return false;
+      return normText(it.tec?.tipo) === tipoBateria;
+    })
+    .map((it) => {
+      const vBat = getBateriaTension(it);
+      const compatible = vBat > 0 && tensionSistemaV % vBat === 0;
+      const enSerie = compatible ? Math.max(1, Math.round(tensionSistemaV / vBat)) : 1;
+      const ah = getBateriaAh(it);
+      const kwhUnit =
+        Number(it.tec?.energiakwh || it.tec?.kwh) ||
+        (ah > 0 ? (vBat * ah) / 1000 : 0);
+
+      const minUnidades =
+        kwhUnit > 0 ? Math.max(1, Math.ceil(energiaBancoRequeridaKwh / kwhUnit)) : 1;
+      const paralelos = Math.max(1, Math.ceil(minUnidades / enSerie));
+      const totalUnidades = enSerie * paralelos;
+      const capacidadTotal = Number((totalUnidades * kwhUnit).toFixed(2));
+      const ahTotalesBanco = ah * paralelos;
+      const cumpleCorrienteInv = ahTotalesBanco >= minAhPorInversor;
+      const costoTotal = totalUnidades * (Number(it.precio_venta_usd) || 0);
+
+      return {
+        item: it,
+        compatible,
+        vBat,
+        enSerie,
+        paralelos,
+        totalUnidades,
+        kwhUnit,
+        capacidadTotal,
+        cumpleCorrienteInv,
+        costoTotal
+      };
+    })
+    .filter((c) => c.compatible && c.kwhUnit > 0)
+    .sort((a, b) => {
+      if (a.cumpleCorrienteInv !== b.cumpleCorrienteInv) {
+        return a.cumpleCorrienteInv ? -1 : 1;
+      }
+      if (a.paralelos !== b.paralelos) return a.paralelos - b.paralelos;
+      return a.costoTotal - b.costoTotal;
+    });
+
+  const mejorBanco = bateriasCandidatas[0] || null;
+  const bateriaSeleccionada = mejorBanco?.item || null;
+  const unidadesEnSerie = mejorBanco?.enSerie || 1;
+  const ramasParalelo = mejorBanco?.paralelos || 1;
+  const cantBaterias = mejorBanco?.totalUnidades || 1;
+  const kwhPorBateria = mejorBanco?.kwhUnit || 0;
+  const capacidadBancoKwh = mejorBanco?.capacidadTotal || 0;
+  const topologiaBanco = `${unidadesEnSerie}S${ramasParalelo}P (${tensionSistemaV}V)`;
+
+  // 3. Dimensionamiento solar desde paneles activos
+  const panelesActivos =
+    typeof catalogService.getPanelesActivos === "function"
+      ? catalogService.getPanelesActivos()
+      : [];
+
+  const panelesCatalogo = (
+    panelesActivos.length > 0 ? panelesActivos : catalogService.getAllItems()
+  )
+    .filter((it) => {
+      return (
+        normText(it.categoria).includes("PANEL") &&
+        it.activo !== false &&
+        (Number(it.precio_venta_usd) || 0) > 0
+      );
+    })
+    .sort((a, b) => getPanelWp(b) - getPanelWp(a));
+
+  const panelSeleccionado = panelesCatalogo[0] || null;
+  const wpPanel = getPanelWp(panelSeleccionado) || 580;
+  const kwpRequerido = energiaDiariaKwh / (rendimiento * perdidasFactor) / hsp;
+  const cantPaneles = Math.max(1, Math.ceil((kwpRequerido * 1000) / wpPanel));
+  const potenciaPicoKw = Number(((cantPaneles * wpPanel) / 1000).toFixed(2));
+
   const alertaDescarga =
-    potInversorKw > 0.5 * capacidadBancoKwh
+    capacidadBancoKwh > 0 && potInversorKw > 0.5 * capacidadBancoKwh
       ? `Potencia de inversor (${potInversorKw} kW) supera el 50% de la capacidad del banco (${capacidadBancoKwh} kWh): considerar ampliar baterías o moderar picos.`
       : null;
 
   const items = [];
   if (panelSeleccionado) {
     items.push(
-      buildItem(
-        catalogService,
-        panelSeleccionado.modelo,
-        cantPaneles,
-        `${wpPanel} Wp`
-      )
+      buildItem(catalogService, panelSeleccionado.modelo, cantPaneles, `${wpPanel} Wp`)
     );
   }
   if (bateriaSeleccionada) {
@@ -364,16 +329,13 @@ export function calcularOffGrid(catalogService, state) {
   const kitElec = catalogService.getKitReceta("OFFGRID_TABLERO_ELEC_FULL");
   if (kitElec) {
     for (const comp of kitElec.items) {
-      items.push(
-        buildItem(catalogService, comp.item, comp.cantidad, kitElec.kit)
-      );
+      items.push(buildItem(catalogService, comp.item, comp.cantidad, kitElec.kit));
     }
   }
 
   if (!state.solo_materiales) {
-    const tipoInst = String(state.tipo_instalacion_paneles || "TECHO").toUpperCase();
-    const kitMo =
-      tipoInst === "SUELO" ? "MO_ESTRU_SUELO_xP" : "MO_ESTRU_TECHO_CxP";
+    const tipoInst = normText(state.tipo_instalacion_paneles || "TECHO");
+    const kitMo = tipoInst === "SUELO" ? "MO_ESTRU_SUELO_xP" : "MO_ESTRU_TECHO_CxP";
     if (catalogService.getKitReceta(kitMo)) {
       for (const comp of catalogService.getKitReceta(kitMo).items) {
         const qty = comp.por_panel ? comp.cantidad * cantPaneles : comp.cantidad;
