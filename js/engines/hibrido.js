@@ -203,7 +203,7 @@ export function calcularHibrido(catalogService, state) {
 
   const inversorSeleccionado = elegidoHib?.item || null;
 
-  // 4. Banco de baterías usando item.tec.tipo e item.tec.sist_tension
+  // 4. Banco de baterías usando item.tec.tipo y VdcBAT
   const energiaCriticaKwh = (potenciaCriticaW * horasAutonomiaCritica) / 1000;
   const respaldoNocturnoKwh =
     energiaObjetivoDia * ((Number(state.respaldo_nocturno_pct) || 40) / 100);
