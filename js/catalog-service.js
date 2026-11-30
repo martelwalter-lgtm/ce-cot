@@ -311,16 +311,38 @@ export class CatalogService {
         const rawVal = pickField(r, [tf]);
         if (rawVal !== null) {
           const numVal = toNumber(rawVal, null);
-          tec[tf] = numVal !== null ? numVal : String(rawVal).trim();
-          tec[normKey(tf)] = numVal !== null ? numVal : String(rawVal).trim();
+          const cleanVal = numVal !== null ? numVal : String(rawVal).trim();
+          tec[tf] = cleanVal;
+          tec[normKey(tf)] = cleanVal;
         }
       }
 
-      if (tec.energiakwh !== undefined && tec.kwh === undefined) {
+      if (tec.tipo === undefined && tec.Tipo !== undefined) {
+        tec.tipo = tec.Tipo;
+      }
+      if (tec.sist_tension === undefined) {
+        tec.sist_tension = tec["Sist_Tension"] ?? tec.sisttension ?? null;
+      }
+      if (tec.bat_ah === undefined) {
+        tec.bat_ah = tec["Bat_Ah"] ?? tec.batah ?? null;
+      }
+      if (tec.energiakwh === undefined) {
+        tec.energiakwh = tec["Energia_kWh"] ?? tec.kwh ?? null;
+      }
+      if (tec.kwh === undefined && tec.energiakwh !== null && tec.energiakwh !== undefined) {
         tec.kwh = tec.energiakwh;
       }
-      if (tec.kw !== undefined && tec.potenciakw === undefined) {
+      if (tec.vdcbatt === undefined) {
+        tec.vdcbatt = tec["VdcBAT"] ?? tec.vdcbatt ?? null;
+      }
+      if (tec.kw === undefined && tec.kW !== undefined) {
+        tec.kw = tec.kW;
+      }
+      if (tec.potenciakw === undefined && tec.kw !== undefined) {
         tec.potenciakw = tec.kw;
+      }
+      if (tec.potencia_kw === undefined && tec.kw !== undefined) {
+        tec.potencia_kw = tec.kw;
       }
 
       catalogo.push({
@@ -540,3 +562,23 @@ export class CatalogService {
     this._rebuildIndex();
   }
 }
+```[cite: 10]
+
+### Cómo verificar el cambio
+
+<Steps>
+  <Step title="Guardá js/catalog-service.js y recargá con Ctrl + F5">
+    Reemplazá el archivo completo en `js/catalog-service.js` y refrescá el navegador sin caché.
+    *Verification:* No aparecen errores de importación ni de inicialización en la pestaña **Console** (`F12`).
+  </Step>
+  <Step title="Comprobá en la consola que item.tec.tipo e item.tec.sist_tension existan en una batería">
+    En la consola del navegador (`F12` -> `Console`), ejecutá `catalog.getAllItems().find(i => i.categoria.toUpperCase() === "BATERIAS")?.tec` (o inspeccioná el ítem de batería del catálogo).
+    *Verification:* El objeto `tec` muestra `tipo` (`"LITIO"`, `"GEL"` o `"AGM"`) y `sist_tension` (`12`, `24` o `48`) con los valores cargados desde el CSV.
+  </Step>
+</Steps>
+
+<ElicitationsGroup message="¿Qué querés revisar ahora?">
+  <Elicitation label="Probar cálculo Off-Grid e Híbrido" query="Ya cargué el catalog-service.js actualizado. Revisemos cómo calcula baterías en Off-Grid e Híbrido."/>
+  <Elicitation label="Revisar ongrid.js también" query="Revisemos js/engines/ongrid.js para verificar que muestre los paneles activos y totales correctamente."/>
+  <Elicitation label="Inspeccionar una fila de batería" query="Me da un valor distinto en sist_tension o tipo para una batería de la planilla."/>
+</ElicitationsGroup>
