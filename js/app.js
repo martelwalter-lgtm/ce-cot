@@ -257,44 +257,50 @@ function calcularYRenderizar() {
   if (rt.potencia_pico_kwp !== undefined) {
     kpiCards.push({
       label: "Potencia Solar",
-      value: `${rt.potencia_pico_kwp} kWp (${rt.cantidad_paneles || 0} p.)`
+      value: `${rt.potencia_pico_kwp} kWp (${rt.cantidad_paneles || 0} p.)`,
+      className: ""
     });
   }
   if (rt.inversor_modelo) {
     kpiCards.push({
       label: "Inversor Sugerido",
-      value: rt.inversor_modelo
+      value: rt.inversor_modelo,
+      className: ""
     });
   }
   if (rt.capacidad_banco_kwh !== undefined) {
     kpiCards.push({
       label: "Banco Baterías",
-      value: `${rt.capacidad_banco_kwh} kWh (${rt.cantidad_baterias || 0} u.)`
+      value: `${rt.capacidad_banco_kwh} kWh (${rt.cantidad_baterias || 0} u.)`,
+      className: ""
     });
   }
   if (rt.generacion_mensual_kwh !== undefined) {
     kpiCards.push({
       label: "Generación Mensual",
-      value: `${rt.generacion_mensual_kwh} kWh/mes`
+      value: `${rt.generacion_mensual_kwh} kWh/mes`,
+      className: ""
     });
   }
   if (rt.roi_estimado_anios) {
     kpiCards.push({
       label: "Retorno Estimado",
-      value: `${rt.roi_estimado_anios} años`
+      value: `${rt.roi_estimado_anios} años`,
+      className: ""
     });
   }
   if (kpiCards.length === 0) {
     kpiCards.push({
       label: "Ítems en Presupuesto",
-      value: `${resultado.items.length}`
+      value: `${resultado.items.length}`,
+      className: "ce-kpi-items"
     });
   }
 
   el.kpis.innerHTML = kpiCards
     .map(
       (k) => `
-      <div class="ce-kpi">
+      <div class="ce-kpi ${k.className}">
         <div class="label">${k.label}</div>
         <div class="value">${k.value}</div>
       </div>`
@@ -310,17 +316,17 @@ function calcularYRenderizar() {
           ${it.descripcion}${it.nota ? ` <em>(${it.nota})</em>` : ""}
           ${
             sistemaActual === "MANUAL"
-              ? ` <button type="button" data-del-manual="${idx}" title="Quitar ítem" style="margin-left:6px;cursor:pointer;">✕</button>`
+              ? ` <button type="button" data-del-manual="${idx}" class="ce-no-print" title="Quitar ítem" style="margin-left:6px;cursor:pointer;">✕</button>`
               : ""
           }
         </td>
         <td>${it.categoria}</td>
         <td class="num">${it.cantidad}</td>
         <td class="num">${fmtUsd(it.precio_venta_usd)}</td>
-        <td class="num">${fmtUsd(it.subtotal_usd)}</td>
         <td class="num">${fmtIvaPct(it.iva)}</td>
         <td class="num">${fmtUsd((it.iva105_usd || 0) + (it.iva21_usd || 0))}</td>
-        <td class="num"><strong>${fmtUsd(it.total_usd)}</strong></td>
+        <td class="num">${fmtUsd(it.total_usd)}</td>
+        <td class="num"><strong>${fmtUsd(it.subtotal_usd)}</strong></td>
       </tr>`
     )
     .join("");
