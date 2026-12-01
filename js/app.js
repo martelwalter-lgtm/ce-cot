@@ -9,6 +9,7 @@ const catalog = new CatalogService();
 let stateManager = null;
 let sistemaActual = "ONGRID";
 let lineasManuales = [];
+let filtroManualActual = "";
 
 const el = {
   tabs: document.getElementById("ceTabs"),
@@ -16,6 +17,7 @@ const el = {
   kpis: document.getElementById("ceKpis"),
   alerts: document.getElementById("ceAlerts"),
   manualBox: document.getElementById("ceManualBox"),
+  manualSearch: document.getElementById("manualItemSearch"),
   manualSelect: document.getElementById("manualItemSelect"),
   manualQty: document.getElementById("manualItemQty"),
   manualAddBtn: document.getElementById("manualAddBtn"),
@@ -227,6 +229,38 @@ function ejecutarMotor() {
   }
 }
 
+function aplicarEstiloManualResponsivo() {
+  if (!el.manualBox) return;
+  el.manualBox.style.maxWidth = "100%";
+  el.manualBox.style.boxSizing = "border-box";
+  el.manualBox.style.overflowX = "hidden";
+
+  if (el.manualSearch) {
+    el.manualSearch.style.minWidth = "0";
+    el.manualSearch.style.maxWidth = "100%";
+    el.manualSearch.style.width = "100%";
+    el.manualSearch.style.boxSizing = "border-box";
+  }
+
+  if (el.manualSelect) {
+    el.manualSelect.style.minWidth = "0";
+    el.manualSelect.style.maxWidth = "100%";
+    el.manualSelect.style.flex = "1 1 260px";
+    el.manualSelect.style.boxSizing = "border-box";
+  }
+
+  if (el.manualQty) {
+    el.manualQty.style.width = "84px";
+    el.manualQty.style.maxWidth = "100%";
+    el.manualQty.style.boxSizing = "border-box";
+  }
+
+  if (el.manualAddBtn) {
+    el.manualAddBtn.style.flex = "0 0 auto";
+    el.manualAddBtn.style.whiteSpace = "nowrap";
+  }
+}
+
 function calcularYRenderizar() {
   const resultado = ejecutarMotor();
   const rt = resultado.resumenTecnico || {};
@@ -286,10 +320,17 @@ function calcularYRenderizar() {
 
   el.itemsBody.innerHTML = resultado.items
     .map(
-      (it) => `
+      (it, idx) => `
       <tr>
         <td><strong>${it.modelo}</strong></td>
-        <td>${it.descripcion}${it.nota ? ` <em>(${it.nota})</em>` : ""}</td>
+        <td>
+          ${it.descripcion}${it.nota ? ` <em>(${it.nota})</em>` : ""}
+          ${
+            sistemaActual === "MANUAL"
+              ? ` <button type="button" data-del-manual="${idx}" title="Quitar ítem" style="margin-left:6px;cursor:pointer;">✕</button>`
+              : ""
+          }
+        </td>
         <td>${it.categoria}</td>
         <td class="num">${it.cantidad}</td>
         <td class="num">${fmtUsd(it.precio_venta_usd)}</td>
@@ -299,6 +340,18 @@ function calcularYRenderizar() {
       </tr>`
     )
     .join("");
+
+  if (sistemaActual === "MANUAL") {
+    el.itemsBody.querySelectorAll("[data-del-manual]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.getAttribute("data-del-manual"));
+        if (!Number.isNaN(idx)) {
+          lineasManuales.splice(idx, 1);
+          calcularYRenderizar();
+        }
+      });
+    });
+  }
 
   const tot = resultado.totales;
   el.totalesBox.innerHTML = `
@@ -310,13 +363,56 @@ function calcularYRenderizar() {
   `;
 }
 
-function poblarSelectorManual() {
-  const items = catalog.getAllItems();
+function asegurarBuscadorManual() {
+  if (!el.manualBox) return;
+  if (!el.manualSearch) {
+    const input = document.createElement("input");
+    input.id = "manualItemSearch";
+    input.type = "search";
+    input.placeholder = "Buscar por código o descripción...";
+    input.setAttribute("aria-label", "Buscar ítem por código o descripción");
+    if (el.manualSelect?.parentNode === el.manualBox) {
+      el.manualBox.insertBefore(input, el.manualSelect);
+    } else {
+      el.manualBox.prepend(input);
+    }
+    el.manualSearch = input;
+  }
+
+  el.manualSearch.addEventListener("input", (e) => {
+    filtroManualActual = e.target.value || "";
+    poblarSelectorManual(filtroManualActual);
+  });
+}
+
+function poblarSelectorManual(filtro = filtroManualActual) {
+  if (!el.manualSelect) return;
+  const q = String(filtro || "").trim().toLowerCase();
+  const items = catalog.getAllItems().filter((it) => {
+    if (!q) return true;
+    const texto = [
+      it.modelo,
+      it.descripcion_corta,
+      it.descripcion,
+      it.categoria
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    return texto.includes(q);
+  });
+
+  if (!items.length) {
+    el.manualSelect.innerHTML = `<option value="">Sin coincidencias para "${filtro}"</option>`;
+    return;
+  }
+
   el.manualSelect.innerHTML = items
-    .map(
-      (it) =>
-        `<option value="${it.modelo}">${it.modelo} — ${it.descripcion_corta || it.descripcion}</option>`
-    )
+    .map((it) => {
+      const desc = it.descripcion_corta || it.descripcion || "";
+      const precio = Number(it.precio_venta_usd) > 0 ? ` — ${fmtUsd(it.precio_venta_usd)}` : "";
+      return `<option value="${it.modelo}">${it.modelo} — ${desc}${precio}</option>`;
+    })
     .join("");
 }
 
@@ -338,7 +434,12 @@ function initTabs() {
       el.tabs.querySelectorAll(".ce-tab").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       sistemaActual = btn.dataset.sistema;
-      el.manualBox.style.display = sistemaActual === "MANUAL" ? "block" : "none";
+      if (el.manualBox) {
+        el.manualBox.style.display = sistemaActual === "MANUAL" ? "flex" : "none";
+        el.manualBox.style.flexWrap = "wrap";
+        el.manualBox.style.gap = "8px";
+        el.manualBox.style.alignItems = "center";
+      }
       aplicarCamposPorModo(sistemaActual);
       calcularYRenderizar();
     });
@@ -360,6 +461,9 @@ function initTabs() {
     const dolarVenta = await resolverDolarVenta(selCfg);
     stateManager.updateSelector({ dolar_ars: dolarVenta });
     lineasManuales = [];
+    filtroManualActual = "";
+    if (el.manualSearch) el.manualSearch.value = "";
+    poblarSelectorManual("");
     renderSelector(stateManager.getState());
     calcularYRenderizar();
   });
@@ -388,7 +492,9 @@ async function boot() {
     const dolarVenta = await resolverDolarVenta(selCfg);
     stateManager.updateSelector({ dolar_ars: dolarVenta });
 
-    poblarSelectorManual();
+    asegurarBuscadorManual();
+    aplicarEstiloManualResponsivo();
+    poblarSelectorManual("");
     initTabs();
     renderSelector(stateManager.getState());
     aplicarCamposPorModo(sistemaActual);
