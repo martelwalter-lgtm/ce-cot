@@ -5,6 +5,66 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Campo Energía — Cotizador Solar</title>
   <link rel="stylesheet" href="./assets/styles/theme.css" />
+  <style>
+    .ce-container,
+    .ce-card,
+    .ce-manual-box,
+    .ce-manual-add,
+    .ce-table-wrap {
+      min-width: 0;
+      max-width: 100%;
+      box-sizing: border-box;
+    }
+
+    .ce-manual-box {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 12px 0;
+      padding: 12px;
+      border-radius: 8px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+    }
+
+    .ce-manual-search {
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      padding: 8px 10px;
+      box-sizing: border-box;
+    }
+
+    .ce-manual-add {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      width: 100%;
+    }
+
+    .ce-manual-add select {
+      flex: 1 1 260px;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .ce-manual-add input[type="number"] {
+      width: 84px;
+      min-width: 68px;
+      max-width: 100%;
+    }
+
+    .ce-table-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    .ce-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+  </style>
 </head>
 <body>
   <header class="ce-header">
@@ -35,10 +95,17 @@
       <div id="ceAlerts"></div>
       <div class="ce-kpis" id="ceKpis"></div>
 
-      <div id="ceManualBox" style="display: none;">
+      <div id="ceManualBox" class="ce-manual-box" style="display: none;">
+        <input
+          id="manualItemSearch"
+          class="ce-manual-search"
+          type="search"
+          placeholder="Buscar por código o descripción (ej. UCG200, Gel, SPF, Panel)..."
+          aria-label="Buscar ítem por código o descripción"
+        />
         <div class="ce-manual-add">
-          <select id="manualItemSelect"></select>
-          <input id="manualItemQty" type="number" min="1" step="1" value="1" />
+          <select id="manualItemSelect" aria-label="Seleccionar ítem del catálogo"></select>
+          <input id="manualItemQty" type="number" min="1" step="1" value="1" aria-label="Cantidad" />
           <button class="ce-btn" id="manualAddBtn" type="button">+ Agregar</button>
         </div>
       </div>
@@ -53,6 +120,7 @@
               <th class="num">Cant.</th>
               <th class="num">Unit. USD</th>
               <th class="num">Subtotal</th>
+              <th class="num">IVA %</th>
               <th class="num">IVA</th>
               <th class="num">Total USD</th>
             </tr>
