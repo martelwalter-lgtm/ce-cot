@@ -38,6 +38,16 @@ function fmtArs(val) {
   return `$ ${(Math.round(Number(val) || 0)).toLocaleString("es-AR")}`;
 }
 
+function fmtIvaPct(iva) {
+  const rate = typeof iva === "number" ? iva : Number(iva);
+  if (!Number.isFinite(rate)) return "21%";
+  const pct = rate <= 1 ? rate * 100 : rate;
+  return `${pct.toLocaleString("es-AR", {
+    minimumFractionDigits: pct % 1 === 0 ? 0 : 1,
+    maximumFractionDigits: 1
+  })}%`;
+}
+
 function aplicarCamposPorModo(modo) {
   const selectorCfg = catalog.getSelectorConfig?.() || {};
   const claveModo = String(modo || "ongrid").toLowerCase();
@@ -229,36 +239,9 @@ function ejecutarMotor() {
   }
 }
 
-function aplicarEstiloManualResponsivo() {
+function actualizarVisibilidadManual() {
   if (!el.manualBox) return;
-  el.manualBox.style.maxWidth = "100%";
-  el.manualBox.style.boxSizing = "border-box";
-  el.manualBox.style.overflowX = "hidden";
-
-  if (el.manualSearch) {
-    el.manualSearch.style.minWidth = "0";
-    el.manualSearch.style.maxWidth = "100%";
-    el.manualSearch.style.width = "100%";
-    el.manualSearch.style.boxSizing = "border-box";
-  }
-
-  if (el.manualSelect) {
-    el.manualSelect.style.minWidth = "0";
-    el.manualSelect.style.maxWidth = "100%";
-    el.manualSelect.style.flex = "1 1 260px";
-    el.manualSelect.style.boxSizing = "border-box";
-  }
-
-  if (el.manualQty) {
-    el.manualQty.style.width = "84px";
-    el.manualQty.style.maxWidth = "100%";
-    el.manualQty.style.boxSizing = "border-box";
-  }
-
-  if (el.manualAddBtn) {
-    el.manualAddBtn.style.flex = "0 0 auto";
-    el.manualAddBtn.style.whiteSpace = "nowrap";
-  }
+  el.manualBox.style.display = sistemaActual === "MANUAL" ? "flex" : "none";
 }
 
 function calcularYRenderizar() {
@@ -335,6 +318,7 @@ function calcularYRenderizar() {
         <td class="num">${it.cantidad}</td>
         <td class="num">${fmtUsd(it.precio_venta_usd)}</td>
         <td class="num">${fmtUsd(it.subtotal_usd)}</td>
+        <td class="num">${fmtIvaPct(it.iva)}</td>
         <td class="num">${fmtUsd((it.iva105_usd || 0) + (it.iva21_usd || 0))}</td>
         <td class="num"><strong>${fmtUsd(it.total_usd)}</strong></td>
       </tr>`
@@ -363,26 +347,24 @@ function calcularYRenderizar() {
   `;
 }
 
-function asegurarBuscadorManual() {
-  if (!el.manualBox) return;
-  if (!el.manualSearch) {
+function initBuscadorManual() {
+  if (!el.manualSearch && el.manualBox) {
     const input = document.createElement("input");
     input.id = "manualItemSearch";
+    input.className = "ce-manual-search";
     input.type = "search";
     input.placeholder = "Buscar por código o descripción...";
     input.setAttribute("aria-label", "Buscar ítem por código o descripción");
-    if (el.manualSelect?.parentNode === el.manualBox) {
-      el.manualBox.insertBefore(input, el.manualSelect);
-    } else {
-      el.manualBox.prepend(input);
-    }
+    el.manualBox.prepend(input);
     el.manualSearch = input;
   }
 
-  el.manualSearch.addEventListener("input", (e) => {
-    filtroManualActual = e.target.value || "";
-    poblarSelectorManual(filtroManualActual);
-  });
+  if (el.manualSearch) {
+    el.manualSearch.addEventListener("input", (e) => {
+      filtroManualActual = e.target.value || "";
+      poblarSelectorManual(filtroManualActual);
+    });
+  }
 }
 
 function poblarSelectorManual(filtro = filtroManualActual) {
@@ -434,12 +416,7 @@ function initTabs() {
       el.tabs.querySelectorAll(".ce-tab").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       sistemaActual = btn.dataset.sistema;
-      if (el.manualBox) {
-        el.manualBox.style.display = sistemaActual === "MANUAL" ? "flex" : "none";
-        el.manualBox.style.flexWrap = "wrap";
-        el.manualBox.style.gap = "8px";
-        el.manualBox.style.alignItems = "center";
-      }
+      actualizarVisibilidadManual();
       aplicarCamposPorModo(sistemaActual);
       calcularYRenderizar();
     });
@@ -465,6 +442,7 @@ function initTabs() {
     if (el.manualSearch) el.manualSearch.value = "";
     poblarSelectorManual("");
     renderSelector(stateManager.getState());
+    actualizarVisibilidadManual();
     calcularYRenderizar();
   });
 }
@@ -492,11 +470,11 @@ async function boot() {
     const dolarVenta = await resolverDolarVenta(selCfg);
     stateManager.updateSelector({ dolar_ars: dolarVenta });
 
-    asegurarBuscadorManual();
-    aplicarEstiloManualResponsivo();
+    initBuscadorManual();
     poblarSelectorManual("");
     initTabs();
     renderSelector(stateManager.getState());
+    actualizarVisibilidadManual();
     aplicarCamposPorModo(sistemaActual);
     calcularYRenderizar();
   } catch (err) {
