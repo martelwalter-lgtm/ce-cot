@@ -258,7 +258,7 @@ export function calcularOffGrid(catalogService, state) {
       if (a.paralelos !== b.paralelos) return a.paralelos - b.paralelos;
       return a.costoTotal - b.costoTotal;
     });
-
+console.log(bateriasCandidatas.map(c => ({ modelo: c.item.modelo, vBat: c.vBat, ah: getBateriaAh(c.item), kwhUnit: c.kwhUnit, totalUnidades: c.totalUnidades, capacidadTotal: c.capacidadTotal, cumpleCorrienteInv: c.cumpleCorrienteInv, costoTotal: c.costoTotal })))
   const mejorBanco = bateriasCandidatas[0] || null;
   const bateriaSeleccionada = mejorBanco?.item || null;
   const unidadesEnSerie = mejorBanco?.enSerie || 1;
