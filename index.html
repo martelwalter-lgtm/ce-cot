@@ -64,6 +64,30 @@
       width: 100%;
       border-collapse: collapse;
     }
+
+    @media print {
+      .ce-no-print,
+      #ceManualBox,
+      .ce-kpi-items,
+      .ce-actions,
+      #ceTabs {
+        display: none !important;
+      }
+
+      /* Oculta Categoría (3), IVA (7) y Total USD (8), dejando Subtotal (9) al final */
+      .ce-table th:nth-child(3),
+      .ce-table td:nth-child(3),
+      .ce-table th:nth-child(7),
+      .ce-table td:nth-child(7),
+      .ce-table th:nth-child(8),
+      .ce-table td:nth-child(8) {
+        display: none !important;
+      }
+
+      .ce-table-wrap {
+        overflow: visible !important;
+      }
+    }
   </style>
 </head>
 <body>
@@ -91,11 +115,11 @@
     </aside>
 
     <section class="ce-card">
-      <h2>Dimensionamiento y Presupuesto</h2>
+      <h2 class="ce-no-print">Dimensionamiento y Presupuesto</h2>
       <div id="ceAlerts"></div>
       <div class="ce-kpis" id="ceKpis"></div>
 
-      <div id="ceManualBox" class="ce-manual-box" style="display: none;">
+      <div id="ceManualBox" class="ce-manual-box ce-no-print" style="display: none;">
         <input
           id="manualItemSearch"
           class="ce-manual-search"
@@ -119,10 +143,10 @@
               <th>Categoría</th>
               <th class="num">Cant.</th>
               <th class="num">Unit. USD</th>
-              <th class="num">Subtotal</th>
               <th class="num">IVA %</th>
               <th class="num">IVA</th>
               <th class="num">Total USD</th>
+              <th class="num">Subtotal</th>
             </tr>
           </thead>
           <tbody id="ceItemsBody"></tbody>
