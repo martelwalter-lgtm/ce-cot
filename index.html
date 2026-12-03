@@ -65,6 +65,10 @@
       border-collapse: collapse;
     }
 
+    .ce-print-only {
+      display: none;
+    }
+
     @media print {
       .ce-no-print,
       #ceManualBox,
@@ -72,6 +76,31 @@
       .ce-actions,
       #ceTabs {
         display: none !important;
+      }
+
+      .ce-print-only {
+        display: block !important;
+      }
+
+      .ce-print-header {
+        margin-bottom: 14px;
+        padding-bottom: 10px;
+        border-bottom: 2px solid #000000;
+      }
+
+      .ce-print-title {
+        margin: 0 0 8px 0;
+        font-size: 20px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      .ce-print-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        font-size: 13px;
       }
 
       /* Oculta Categoría (3), IVA (7) y Total USD (8), dejando Subtotal (9) al final */
@@ -115,6 +144,7 @@
     </aside>
 
     <section class="ce-card">
+      <div id="cePrintHeader" class="ce-print-only"></div>
       <h2 class="ce-no-print">Dimensionamiento y Presupuesto</h2>
       <div id="ceAlerts"></div>
       <div class="ce-kpis" id="ceKpis"></div>
