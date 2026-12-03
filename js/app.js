@@ -14,6 +14,7 @@ let filtroManualActual = "";
 const el = {
   tabs: document.getElementById("ceTabs"),
   selectorForm: document.getElementById("ceSelectorForm"),
+  printHeader: document.getElementById("cePrintHeader"),
   kpis: document.getElementById("ceKpis"),
   alerts: document.getElementById("ceAlerts"),
   manualBox: document.getElementById("ceManualBox"),
@@ -67,6 +68,10 @@ function renderSelector(st) {
     <div class="ce-field" data-campo="cliente_proyecto">
       <label for="f_cliente">Cliente / Proyecto</label>
       <input id="f_cliente" type="text" value="${st.cliente || ""}" placeholder="Ej. Estancia La Sofía" />
+    </div>
+    <div class="ce-field" data-campo="direccion">
+      <label for="f_direccion">Dirección</label>
+      <input id="f_direccion" type="text" value="${st.direccion || ""}" placeholder="Ej. Ruta 226 Km 302" />
     </div>
     <div class="ce-field" data-campo="localidad">
       <label for="f_localidad">Localidad</label>
@@ -199,6 +204,7 @@ function renderSelector(st) {
 function onSelectorChange() {
   stateManager.updateSelector({
     cliente: document.getElementById("f_cliente")?.value ?? "",
+    direccion: document.getElementById("f_direccion")?.value ?? "",
     localidad: document.getElementById("f_localidad")?.value ?? "Olavarría",
     tension: document.getElementById("f_tension")?.value ?? "Monofasico",
     tipo_instalacion_paneles: document.getElementById("f_tipo_inst")?.value ?? "TECHO",
@@ -244,7 +250,30 @@ function actualizarVisibilidadManual() {
   el.manualBox.style.display = sistemaActual === "MANUAL" ? "flex" : "none";
 }
 
+function renderEncabezadoImpresion(st) {
+  if (!el.printHeader) return;
+  const clienteTexto = (st.cliente || "").trim() || "A confirmar";
+  const direccionTexto = (st.direccion || "").trim();
+  const localidadTexto = (st.localidad || "").trim();
+  const ubicacionTexto = [direccionTexto, localidadTexto].filter(Boolean).join(" · ") || "A confirmar";
+  const fechaTexto = new Date().toLocaleDateString("es-AR");
+
+  el.printHeader.innerHTML = `
+    <div class="ce-print-header">
+      <h2 class="ce-print-title">PRESUPUESTO</h2>
+      <div class="ce-print-meta">
+        <span><strong>Cliente:</strong> ${clienteTexto}</span>
+        <span><strong>Dirección / Localidad:</strong> ${ubicacionTexto}</span>
+        <span><strong>Fecha:</strong> ${fechaTexto}</span>
+      </div>
+    </div>
+  `;
+}
+
 function calcularYRenderizar() {
+  const st = stateManager.getState();
+  renderEncabezadoImpresion(st);
+
   const resultado = ejecutarMotor();
   const rt = resultado.resumenTecnico || {};
 
