@@ -2,6 +2,7 @@ const STORAGE_KEY_STATE = "ce_cotizador_state_v1";
 
 export const DEFAULT_SELECTOR_STATE = {
   cliente: "",
+  direccion: "",
   localidad: "Olavarría",
   tension: "Monofasico",
   kms_ubicacion: 60,
